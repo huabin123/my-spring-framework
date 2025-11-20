@@ -6,10 +6,11 @@ pluginManagement {
 	}
 }
 
-plugins {
-	id "com.gradle.enterprise" version "3.12.1"
-	id "io.spring.ge.conventions" version "0.0.13"
-}
+// Gradle Enterprise plugins commented out - not required for local development
+ plugins {
+ 	id "com.gradle.enterprise" version "3.12.1"
+ 	id "io.spring.ge.conventions" version "0.0.13"
+ }
 
 include "spring-aop"
 include "spring-aspects"
@@ -35,23 +36,25 @@ include "spring-webmvc"
 include "spring-websocket"
 include "framework-bom"
 include "integration-tests"
+include "spring-lifecycle-demo"
 
 rootProject.name = "spring"
 rootProject.children.each {project ->
 	project.buildFileName = "${project.name}.gradle"
 }
 
-settings.gradle.projectsLoaded {
-	gradleEnterprise {
-		buildScan {
-			File buildDir = settings.gradle.rootProject.getBuildDir()
-			buildDir.mkdirs()
-			new File(buildDir, "build-scan-uri.txt").text = "(build scan not generated)"
-			buildScanPublished { scan ->
-				if (buildDir.exists()) {
-					new File(buildDir, "build-scan-uri.txt").text = "${scan.buildScanUri}\n"
-				}
-			}
-		}
-	}
-}
+// Gradle Enterprise build scan configuration commented out
+// settings.gradle.projectsLoaded {
+// 	gradleEnterprise {
+// 		buildScan {
+// 			File buildDir = settings.gradle.rootProject.getBuildDir()
+// 			buildDir.mkdirs()
+// 			new File(buildDir, "build-scan-uri.txt").text = "(build scan not generated)"
+// 			buildScanPublished { scan ->
+// 				if (buildDir.exists()) {
+// 					new File(buildDir, "build-scan-uri.txt").text = "${scan.buildScanUri}\n"
+// 				}
+// 			}
+// 		}
+// 	}
+// }

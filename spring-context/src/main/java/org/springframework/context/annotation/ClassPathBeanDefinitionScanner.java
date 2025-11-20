@@ -39,6 +39,20 @@ import org.springframework.util.PatternMatchUtils;
  * A bean definition scanner that detects bean candidates on the classpath,
  * registering corresponding bean definitions with a given registry ({@code BeanFactory}
  * or {@code ApplicationContext}).
+ * 
+ * Bean定义扫描器：在类路径上检测Bean候选者，并将相应的Bean定义注册到给定的注册表中
+ * 
+ * 【重要】这是Spring组件扫描的核心类！
+ * 
+ * 工作原理：
+ * 1. 扫描指定包路径下的所有类文件
+ * 2. 通过类型过滤器识别候选Bean（默认识别@Component及其派生注解）
+ * 3. 将符合条件的类注册为Bean定义
+ * 
+ * 使用场景：
+ * - @ComponentScan注解的底层实现
+ * - AnnotationConfigApplicationContext.scan()方法的实现
+ * - XML配置中<context:component-scan>的实现
  *
  * <p>Candidate classes are detected through configurable type filters. The
  * default filters include classes that are annotated with Spring's
@@ -46,9 +60,17 @@ import org.springframework.util.PatternMatchUtils;
  * {@link org.springframework.stereotype.Repository @Repository},
  * {@link org.springframework.stereotype.Service @Service}, or
  * {@link org.springframework.stereotype.Controller @Controller} stereotype.
+ * 
+ * 候选类通过可配置的类型过滤器检测。默认过滤器包括带有以下注解的类：
+ * - @Component（组件）
+ * - @Repository（数据访问层）
+ * - @Service（业务逻辑层）
+ * - @Controller（控制层）
  *
  * <p>Also supports Java EE 6's {@link javax.annotation.ManagedBean} and
  * JSR-330's {@link javax.inject.Named} annotations, if available.
+ * 
+ * 也支持Java EE 6的@ManagedBean和JSR-330的@Named注解（如果可用）
  *
  * @author Mark Fisher
  * @author Juergen Hoeller
@@ -245,50 +267,97 @@ public class ClassPathBeanDefinitionScanner extends ClassPathScanningCandidateCo
 
 	/**
 	 * Perform a scan within the specified base packages.
+	 * 在指定的基础包中执行扫描
+	 * 
+	 * 【重要】这是Bean扫描的入口方法！
+	 * 当使用@ComponentScan或者调用context.scan()时，最终会调用到这个方法
+	 * 
 	 * @param basePackages the packages to check for annotated classes
+	 *                     要检查带注解类的包路径（如："com.example"）
 	 * @return number of beans registered
+	 *         返回注册的Bean数量
 	 */
 	public int scan(String... basePackages) {
+		// 记录扫描开始前的Bean数量
 		int beanCountAtScanStart = this.registry.getBeanDefinitionCount();
 
+		// 执行实际的扫描工作（核心方法）
 		doScan(basePackages);
 
 		// Register annotation config processors, if necessary.
+		// 如果需要，注册注解配置处理器（如@Autowired、@Value等注解的处理器）
 		if (this.includeAnnotationConfig) {
 			AnnotationConfigUtils.registerAnnotationConfigProcessors(this.registry);
 		}
 
+		// 返回本次扫描新注册的Bean数量
 		return (this.registry.getBeanDefinitionCount() - beanCountAtScanStart);
 	}
 
 	/**
 	 * Perform a scan within the specified base packages,
 	 * returning the registered bean definitions.
+	 * 在指定的基础包中执行扫描，返回注册的Bean定义
+	 * 
+	 * 【核心方法】这是Bean扫描的核心实现！
+	 * 完整的扫描流程：
+	 * 1. 查找候选组件（带@Component等注解的类）
+	 * 2. 解析作用域（@Scope）
+	 * 3. 生成Bean名称
+	 * 4. 处理通用注解（@Lazy、@Primary、@DependsOn等）
+	 * 5. 检查并注册Bean定义
+	 * 
 	 * <p>This method does <i>not</i> register an annotation config processor
 	 * but rather leaves this up to the caller.
+	 * 注意：此方法不会注册注解配置处理器，由调用者负责
+	 * 
 	 * @param basePackages the packages to check for annotated classes
+	 *                     要检查的包路径数组
 	 * @return set of beans registered if any for tooling registration purposes (never {@code null})
+	 *         返回已注册的Bean定义集合（永远不为null）
 	 */
 	protected Set<BeanDefinitionHolder> doScan(String... basePackages) {
 		Assert.notEmpty(basePackages, "At least one base package must be specified");
+		// 用于存储所有扫描到的Bean定义
 		Set<BeanDefinitionHolder> beanDefinitions = new LinkedHashSet<>();
+		
+		// 遍历每个基础包
 		for (String basePackage : basePackages) {
+			// 【步骤1】查找候选组件：扫描包路径下所有带@Component、@Service、@Repository、@Controller等注解的类
+			// 这是最核心的一步，会递归扫描包下的所有类文件
 			Set<BeanDefinition> candidates = findCandidateComponents(basePackage);
+			
+			// 遍历每个候选Bean定义
 			for (BeanDefinition candidate : candidates) {
+				// 【步骤2】解析作用域元数据：处理@Scope注解，确定Bean的作用域（singleton、prototype等）
 				ScopeMetadata scopeMetadata = this.scopeMetadataResolver.resolveScopeMetadata(candidate);
 				candidate.setScope(scopeMetadata.getScopeName());
+				
+				// 【步骤3】生成Bean名称：根据类名生成Bean的名称（默认首字母小写）
+				// 例如：UserService -> userService
 				String beanName = this.beanNameGenerator.generateBeanName(candidate, this.registry);
+				
+				// 【步骤4】后处理Bean定义：设置默认值（如autowire模式、依赖检查等）
 				if (candidate instanceof AbstractBeanDefinition) {
 					postProcessBeanDefinition((AbstractBeanDefinition) candidate, beanName);
 				}
+				
+				// 【步骤5】处理通用注解：处理@Lazy、@Primary、@DependsOn、@Role、@Description等注解
 				if (candidate instanceof AnnotatedBeanDefinition) {
 					AnnotationConfigUtils.processCommonDefinitionAnnotations((AnnotatedBeanDefinition) candidate);
 				}
+				
+				// 【步骤6】检查候选Bean：检查Bean名称是否冲突，是否可以注册
 				if (checkCandidate(beanName, candidate)) {
 					BeanDefinitionHolder definitionHolder = new BeanDefinitionHolder(candidate, beanName);
+					
+					// 【步骤7】应用作用域代理模式：如果需要，为Bean创建作用域代理（如request、session作用域）
 					definitionHolder =
 							AnnotationConfigUtils.applyScopedProxyMode(scopeMetadata, definitionHolder, this.registry);
+					
 					beanDefinitions.add(definitionHolder);
+					
+					// 【步骤8】注册Bean定义：将Bean定义注册到容器中
 					registerBeanDefinition(definitionHolder, this.registry);
 				}
 			}

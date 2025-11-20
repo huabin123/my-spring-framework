@@ -11,7 +11,8 @@ dependencies {
 	optional("javax.interceptor:javax.interceptor-api")
 	optional("javax.resource:javax.resource-api")
 	optional("javax.transaction:javax.transaction-api")
-	optional("com.ibm.websphere:uow")
+	// IBM WebSphere dependency - not available in public Maven repos, commented out
+	// optional("com.ibm.websphere:uow")
 	optional("io.projectreactor:reactor-core")
 	optional("io.vavr:vavr")
 	optional("org.jetbrains.kotlin:kotlin-reflect")
