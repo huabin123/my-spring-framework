@@ -142,8 +142,6 @@ public abstract class AnnotationConfigUtils {
 	 * @param registry the registry to operate on
 	 * @param source the configuration source element (already extracted)
 	 * that this registration was triggered from. May be {@code null}.
-	 * @return a Set of BeanDefinitionHolders, containing all bean definitions
-	 * that have actually been registered by this call
 	 */
 	public static Set<BeanDefinitionHolder> registerAnnotationConfigProcessors(
 			BeanDefinitionRegistry registry, @Nullable Object source) {
@@ -153,6 +151,9 @@ public abstract class AnnotationConfigUtils {
 			if (!(beanFactory.getDependencyComparator() instanceof AnnotationAwareOrderComparator)) {
 				beanFactory.setDependencyComparator(AnnotationAwareOrderComparator.INSTANCE);
 			}
+			// 【配置 ContextAnnotationAutowireCandidateResolver - @Lazy 注解支持的关键配置】
+			// ContextAnnotationAutowireCandidateResolver 是处理 @Lazy 注解的核心类
+			// 它在依赖解析时判断是否需要创建懒加载代理，从而支持 @Lazy 解决循环依赖
 			if (!(beanFactory.getAutowireCandidateResolver() instanceof ContextAnnotationAutowireCandidateResolver)) {
 				beanFactory.setAutowireCandidateResolver(new ContextAnnotationAutowireCandidateResolver());
 			}

@@ -1288,12 +1288,37 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		return new NamedBeanHolder<T>(beanName, adaptBeanInstance(beanName, bean, requiredType.toClass()));
 	}
 
+	/**
+	 * 【依赖解析的入口方法 - @Lazy 注解的关键调用点】
+	 * 该方法是 Spring 依赖注入的核心入口，负责解析并返回需要注入的依赖对象。
+	 * 
+	 * @Lazy 注解的处理流程：
+	 * 1. 首先调用 AutowireCandidateResolver.getLazyResolutionProxyIfNecessary()
+	 *    - 如果依赖注入点标注了 @Lazy，则返回一个懒加载代理对象
+	 *    - 如果没有标注 @Lazy，则返回 null
+	 * 2. 如果返回了代理对象，直接返回，不再执行后续的解析逻辑
+	 * 3. 如果返回 null，则调用 doResolveDependency() 进行正常的依赖解析
+	 * 
+	 * 循环依赖解决原理：
+	 * - 当 A 依赖 B，B 依赖 A，且 A 对 B 的依赖标注了 @Lazy 时
+	 * - A 创建时调用此方法解析 B 依赖，会返回 B 的代理对象
+	 * - 此时 B 还未创建，但 A 已经完成了对 B 的依赖注入
+	 * - B 创建时调用此方法解析 A 依赖，由于 A 已经创建完成，可以直接返回
+	 * - 这样就打破了循环依赖
+	 * 
+	 * @param descriptor 依赖描述符，包含注入点的类型、注解等信息
+	 * @param requestingBeanName 请求依赖的 Bean 名称
+	 * @param autowiredBeanNames 用于收集自动装配的 Bean 名称
+	 * @param typeConverter 类型转换器
+	 * @return 解析后的依赖对象（可能是真实对象或懒加载代理）
+	 */
 	@Override
 	@Nullable
 	public Object resolveDependency(DependencyDescriptor descriptor, @Nullable String requestingBeanName,
 			@Nullable Set<String> autowiredBeanNames, @Nullable TypeConverter typeConverter) throws BeansException {
 
 		descriptor.initParameterNameDiscovery(getParameterNameDiscoverer());
+		// 处理特殊类型的依赖
 		if (Optional.class == descriptor.getDependencyType()) {
 			return createOptionalDependency(descriptor, requestingBeanName);
 		}
@@ -1305,15 +1330,38 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			return new Jsr330Factory().createDependencyProvider(descriptor, requestingBeanName);
 		}
 		else {
+			// 【@Lazy 注解处理的关键点】
+			// 尝试获取懒加载代理，如果依赖注入点标注了 @Lazy，则返回代理对象
 			Object result = getAutowireCandidateResolver().getLazyResolutionProxyIfNecessary(
 					descriptor, requestingBeanName);
 			if (result == null) {
+				// 如果没有标注 @Lazy，则执行正常的依赖解析逻辑
 				result = doResolveDependency(descriptor, requestingBeanName, autowiredBeanNames, typeConverter);
 			}
 			return result;
 		}
 	}
 
+	/**
+	 * 【执行实际的依赖解析逻辑】
+	 * 该方法执行真正的依赖解析逻辑，包括查找候选 Bean、选择最佳候选、创建 Bean 实例等。
+	 * 
+	 * 该方法与 @Lazy 的关系：
+	 * 1. 当依赖注入点没有标注 @Lazy 时，直接调用此方法进行解析
+	 * 2. 当依赖注入点标注了 @Lazy 时，此方法不会立即执行
+	 *    - 而是在懒加载代理的 TargetSource.getTarget() 中被调用
+	 *    - 只有当代理对象的方法首次被调用时，才会触发此方法的执行
+	 * 
+	 * 循环依赖场景下的执行时机：
+	 * - 没有 @Lazy：在 Bean 创建过程中立即执行，可能导致循环依赖错误
+	 * - 有 @Lazy：在代理对象首次被调用时执行，此时循环依赖已被打破
+	 * 
+	 * @param descriptor 依赖描述符
+	 * @param beanName 请求依赖的 Bean 名称
+	 * @param autowiredBeanNames 用于收集自动装配的 Bean 名称
+	 * @param typeConverter 类型转换器
+	 * @return 解析后的依赖对象
+	 */
 	@Nullable
 	public Object doResolveDependency(DependencyDescriptor descriptor, @Nullable String beanName,
 			@Nullable Set<String> autowiredBeanNames, @Nullable TypeConverter typeConverter) throws BeansException {

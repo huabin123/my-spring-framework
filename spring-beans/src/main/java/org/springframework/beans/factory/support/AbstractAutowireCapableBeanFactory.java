@@ -601,8 +601,21 @@ public abstract class AbstractAutowireCapableBeanFactory extends AbstractBeanFac
 			}
 		}
 
-		// Eagerly cache singletons to be able to resolve circular references
-		// even when triggered by lifecycle interfaces like BeanFactoryAware.
+		// 【早期单例暴露 - Spring 解决循环依赖的传统机制】
+		// 该机制与 @Lazy 解决循环依赖的方式不同，但都能解决循环依赖问题。
+		// 
+		// 早期单例暴露原理：
+		// 1. Bean 实例化后（但属性还未填充），将其加入三级缓存（singletonFactories）
+		// 2. 当其他 Bean 需要依赖该 Bean 时，可以从三级缓存中获取其引用
+		// 3. 这样就打破了循环依赖中的"创建时依赖"链条
+		// 
+		// 与 @Lazy 的对比：
+		// - 早期单例暴露：注入的是未完全初始化的真实对象，但对象引用是正确的
+		// - @Lazy 机制：注入的是代理对象，真实对象的创建被延迟到首次调用
+		// 
+		// 使用场景：
+		// - 早期单例暴露：适用于单例 Bean 的属性注入循环依赖
+		// - @Lazy 机制：适用于构造器注入循环依赖，或需要延迟初始化的场景
 		boolean earlySingletonExposure = (mbd.isSingleton() && this.allowCircularReferences &&
 				isSingletonCurrentlyInCreation(beanName));
 		if (earlySingletonExposure) {
@@ -610,6 +623,8 @@ public abstract class AbstractAutowireCapableBeanFactory extends AbstractBeanFac
 				logger.trace("Eagerly caching bean '" + beanName +
 						"' to allow for resolving potential circular references");
 			}
+			// 将当前 Bean 的 ObjectFactory 加入三级缓存
+			// 当其他 Bean 需要依赖该 Bean 时，会调用该 ObjectFactory 获取早期引用
 			addSingletonFactory(beanName, () -> getEarlyBeanReference(beanName, mbd, bean));
 		}
 
