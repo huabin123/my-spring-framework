@@ -36,7 +36,7 @@ include "spring-webmvc"
 include "spring-websocket"
 include "framework-bom"
 include "integration-tests"
-include "spring-lifecycle-demo"
+include "spring-demo"
 
 rootProject.name = "spring"
 rootProject.children.each {project ->
